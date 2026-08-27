@@ -31,7 +31,6 @@ public slots:
     void getConnectionPolaris(bool connection);
     void setRobotCheckbox(bool status);
     void drawLineWidget(QVector3D start,QVector3D end){_widget3d->addCylinderBetweenPoints(start,end);}
-    void planeRegistration();
 
 
 

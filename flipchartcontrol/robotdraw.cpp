@@ -11,13 +11,7 @@ RobotDraw::RobotDraw(Kinematik *robotKinematik, Robot *robot, QVector3D sled_pos
     _robotKinematik = robotKinematik;
     _robotKinematik->setJoints(0,0,90,0,90,0,0);
 
-    qDebug() << _robot->metaObject()->className();
-    int idx = _robot->metaObject()->indexOfSignal("positionReached()");
-        qDebug() << "Signal Index:" << idx;
-
-    // Dynamischer Mode-Wechsel
-    qDebug()<<"NOw";
-
+    //Warten bei Verbindung mit echten Roboter
     QObject::connect(_robot,SIGNAL(positionReached()),this,SLOT(onRobotPositionReached()));
 
     setL1(0);
@@ -25,7 +19,7 @@ RobotDraw::RobotDraw(Kinematik *robotKinematik, Robot *robot, QVector3D sled_pos
     UpdatePlanePosition();
     initLetterSize(1);
     _sequenceRunning=false;
-//    buildTestQueue();
+    buildTestQueue();
 }
 
 RobotDraw::~RobotDraw()
@@ -37,75 +31,53 @@ void RobotDraw::buildTestQueue()
 {
     commandQueue.clear();
 
-    commandQueue.enqueue({
-        CommandType::MoveTo,
-        QVector3D(000,100,50)
-    });
+    float shifty=100;
+    enqueueLine(
+        QVector3D(-150, 0-shifty, 0),
+        QVector3D(150, 0-shifty, 0));
 
-    commandQueue.enqueue({
-        CommandType::PenDown,
-        QVector3D(0,100,0)
-    });
+    QVariantList circle;
+    circle << 150.0f;
+    circle << QVector2D(0,0-shifty);
+    circle << QVector2D(0,360);
 
-    commandQueue.enqueue({
-        CommandType::DrawTo,
-        QVector3D(100,100,0)
-    });
-
-    commandQueue.enqueue({
-        CommandType::DrawTo,
-        QVector3D(200,100,0)
-    });
-
-    commandQueue.enqueue({
-        CommandType::DrawTo,
-        QVector3D(200,200,0)
-    });
-
-    commandQueue.enqueue({
-        CommandType::PenUp,
-         QVector3D(200,200,0)
-    });
-
-    QVariantList circleData;
-    circleData << 100;
-    circleData << QVector2D(0,0);
-    circleData << QVector2D(0,270);
-    commandQueue.enqueue({
-        CommandType::Circle,
-        QVector3D(),
-        circleData,
-        false
-    });
+    enqueueCircle(circle);
 
 
-
+    enqueueCircle(circle);
     commandQueue.enqueue({
         CommandType::Home,
         QVector3D()
     });
 
+    shiftVector = QVector2D(-180,170-shifty);
+    constructLetters("HELLO");
+
+
+    shiftVector = QVector2D(-180,-280-shifty);
+    constructLetters("WORLD");
 
     qDebug() << "Queue Size =" << commandQueue.size();
 }
 
 
-void RobotDraw::startDrawTimer()
+void RobotDraw::startSequence()
 {
     if(_sequenceRunning)
         return;
+
+    _sequenceRunning = true;
 
     // Neue Zeichnung beginnt
     trajectoryStarted = false;
     currentTrajectoryEnd = QVector3D();
 
     start_2x = true;
-    _sequenceRunning = true;
 
     _robot->slowDown();
     executeNext();
 }
-void RobotDraw::stopDrawTimer()
+void RobotDraw::stopSequence()
 {
     commandQueue.clear();
 
@@ -115,8 +87,6 @@ void RobotDraw::stopDrawTimer()
     penDown = false;
 
     _sequenceRunning = false;
-    _waitingForRobot = false;
-
     qDebug() << "=== NEW TRAJECTORY READY ===";
 }
 
@@ -150,7 +120,7 @@ void RobotDraw::executeNext()
             start_2x=false;
             goto here;
         }
-        stopDrawTimer();
+        stopSequence();
         _sequenceRunning = false;
         return;
     }
@@ -204,7 +174,7 @@ void RobotDraw::executeMove(QVector3D planePoint)
 void RobotDraw::simulateRobot()
 {
     QTimer::singleShot(
-        1000,
+        _timerTime,
         this,
         &RobotDraw::commandFinished
         );
@@ -406,6 +376,8 @@ void RobotDraw::enqueueLine(
     });
 
     currentTrajectoryEnd = end;
+
+    drawLine(Plane2BasePoint(start),Plane2BasePoint(end));
 }
 
 void RobotDraw::enqueueCircle(const QVariantList& circleData)
@@ -487,6 +459,7 @@ void RobotDraw::enqueueCircle(const QVariantList& circleData)
     {
         currentTrajectoryEnd = endCirclePoint;
     }
+    CirclePreview(circleData);
 }
 
 void RobotDraw::enqueuePoint(QVector3D point)
@@ -505,6 +478,10 @@ void RobotDraw::enqueuePoint(QVector3D point)
         CommandType::PenUp,
         point
     });
+
+    trajectoryStarted = true;
+    currentTrajectoryEnd = point;
+    drawPoint_Widget(Plane2BasePoint(point));
 }
 
 void RobotDraw::commandFinished()
@@ -546,468 +523,12 @@ void RobotDraw::enqueueLetter()
     }
 }
 
-void RobotDraw::robDraw_onTimeout()
-{
-//Later
-     _simulationMode = !_robot->IsConnected();
-//    _simulationMode=false;
-    if (!_sequenceRunning)
-        return;
-
-    if (_waitingForRobot)
-        return;
-
-    runAgain:
-
-
-    qDebug()<<"roboSeq"<<robotSequence;
-    UpdatePlanePosition();
-
-        if (!robotSequence.isEmpty())
-        {
-            start_2x = false;
-
-            switch (robotSequence.takeFirst())
-            {
-            case POINT:     robotDrawPoint();  break;
-            case LINE:      robotDrawLine();   break;
-            case CIRCLE:    robotDrawCircle(); break;
-            case POINT_UP:  robotdrawPointUP();break;
-            }
-
-            return;
-        }
-
-        // Letzter Punkt
-        if (!lastPoint_drawn /*&& !start_2x*/)
-        {
-            qDebug()<<"LASTPoint";
-            PointsUPBuffer.prepend(lastPoint + QVector3D(0,0,50));
-            robotSequence.prepend(POINT_UP);
-            lastPoint_drawn = true;
-            startDrawTimer();
-            goto runAgain;
-        }else
-        {
-            // Home
-            stopDrawTimer();
-            lastPoint_drawn = false;
-            start_2x = true;
-        }
-
-
-
-    emit robotConnectionStatus(_robot->IsConnected());
-}
-
 void RobotDraw::onRobotPositionReached()
 {
-    // if (!_sequenceRunning)
-    // {return;qDebug()<<"sequenceRunning=false";}
-    // qDebug()<<"reached the position";
-    // _waitingForRobot = false;
-    // // robDraw_onTimeout();<
     qDebug()<<"Reached!";
     commandFinished();
 }
 
-
-void RobotDraw::DrawFirstPoint()
-{
-    if (!robotSequence.isEmpty() && !dontDrawPoint){
-        qDebug()<<"Drawing First Point";
-        alreadyDrawn = false;
-        // moveAboveCounter=1;
-        speedUpRobot();
-        qDebug()<<"speed!";
-        // qDebug()<<"firstRobSequence:"<<robotSequence;
-        switch (robotSequence.first())
-        {
-        case POINT:
-            if(!PointsBuffer.isEmpty()){
-                QVector3D point = PointsBuffer.first();
-                // point.setZ(50);
-                PointsUPBuffer.prepend(point);robotSequence.prepend(POINT_UP);}
-            break;
-        case LINE:
-            if(!LinesBuffer.isEmpty()){
-                QVector3D point = LinesBuffer.first().first();
-                // point.setZ(50);
-                PointsUPBuffer.prepend(point);robotSequence.prepend(POINT_UP);}
-            break;
-        case CIRCLE:
-            if(!CircleBuffer.isEmpty()){
-                QVariantList circle = CircleBuffer.first();
-                float        radius = circle[0].toFloat();
-                QVector2D    center = circle[1].value<QVector2D>();
-                QVector3D    point  = (center + QVector2D(radius,0)).toVector3D();
-                // point.setZ(50);
-                PointsUPBuffer.prepend(point);robotSequence.prepend(POINT_UP);}
-            break;
-        }
-    }
-    // }else{lastPoint_drawn = true;}
-}
-
-
-void RobotDraw::robotDrawPoint()
-{
-    if(!PointsBuffer.isEmpty())
-    {
-        QVector3D planePoint = PointsBuffer.takeFirst();
-        if(line_isTrue){drawLine(Plane2BasePoint(startLinePoint),Plane2BasePoint(planePoint));line_isTrue = false;}
-        else{drawPoint_Widget(Plane2BasePoint(planePoint));}
-        moveAboveCounter=2;
-        robot_setPoint(Plane2RobotPoint(planePoint));
-        lastPoint = planePoint;
-        if (!_simulationMode)
-        {
-            robDraw_onTimeout();
-        }
-        return;
-    }
-    else {stopTimer_goHome();}
-}
-
-
-void RobotDraw::robotDrawLine()
-{
-    if (!LinesBuffer.isEmpty())
-    {
-        QVector<QVector3D> line = LinesBuffer.takeFirst();
-
-        startLinePoint = line[0];
-
-        moveAboveCounter = 2;
-
-        // =====================================================
-        // Abstand zur vorherigen Linie
-        // =====================================================
-
-        if (cartDistance(endLinePoint, startLinePoint) > 5
-            && alreadyDrawn)
-        {
-            LinesBuffer.prepend(line);
-            robotSequence.prepend(LINE);
-
-            moveTipAbove();
-
-            alreadyDrawn = false;
-
-            qDebug() << "changed!";
-
-            // moveTipAbove() hat noch keine Roboterbewegung
-            // ausgelöst -> Sequenz direkt weiterverarbeiten
-            robDraw_onTimeout();
-
-            return;
-        }
-
-
-        // =====================================================
-        // Ersten Punkt der Linie anfahren
-        // =====================================================
-
-        if (cartDistance(endLinePoint, startLinePoint) > 5)
-        {
-            qDebug() << "Moving to FIRST line point";
-
-            robot_setPoint(
-                Plane2RobotPoint(startLinePoint)
-            );
-        }
-
-
-        // =====================================================
-        // Ersten Linienpunkt erreicht
-        // =====================================================
-
-        endLinePoint = line[1];
-        lastPoint = endLinePoint;
-
-        PointsBuffer.prepend(endLinePoint);
-        robotSequence.prepend(POINT);
-
-        line_isTrue = true;
-        alreadyDrawn = true;
-
-        qDebug() << "FIRST line point reached";
-        qDebug() << "Next sequence = POINT";
-        qDebug() << "PointsBuffer size =" << PointsBuffer.size();
-
-
-        // =====================================================
-        // Weiter zur eigentlichen Linie
-        // =====================================================
-
-        if (!_simulationMode)
-        {
-            // Beim echten Roboter ist robot_setPoint()
-            // bereits fertig und hat gewartet.
-            robDraw_onTimeout();
-        }
-
-        // In der Simulation übernimmt der QTimer aus
-        // robot_setPoint() den nächsten Aufruf.
-
-        return;
-    }
-
-
-    // =========================================================
-    // Keine Linien mehr
-    // =========================================================
-
-    qDebug() << "robotDrawLine(): LinesBuffer EMPTY";
-    qDebug() << "robotSequence size:" << robotSequence.size();
-
-    stopTimer_goHome();
-}
-void RobotDraw::robotDrawCircle()
-{
-
-    if(!CircleBuffer.isEmpty())
-    {
-        QVariantList currCircle = CircleBuffer.takeFirst();
-        QVector <QVector2D> robotCirclePts_vec;
-        float radius = currCircle[0].toFloat();
-        QVector2D center = currCircle[1].value<QVector2D>();
-        QVector2D angleLimits = currCircle[2].value<QVector2D>();
-        float start_angle  = angleLimits[0];
-        float end_angle   = angleLimits[1];
-        float angle_range = abs(end_angle - start_angle);
-        float mid_angle;
-        if(start_angle < end_angle)
-        {mid_angle = angle_range/2 + start_angle;}
-        else
-        {mid_angle = angle_range/2 + end_angle;}
-
-        QVector2D prev_circlePt;
-        prev_circlePt.setX(center.x() + (radius * qCos(qDegreesToRadians(end_angle))));
-        prev_circlePt.setY(center.y() + (radius * qSin(qDegreesToRadians(end_angle))));
-
-        QVector2D start_circlePt;
-        start_circlePt.setX(center.x() + (radius * qCos(qDegreesToRadians(start_angle))));
-        start_circlePt.setY(center.y() + (radius * qSin(qDegreesToRadians(start_angle))));
-        startLinePoint = start_circlePt;
-//Later
-        if(_robot->IsConnected()/*||true*/)
-        {
-            if(cartDistance(endLinePoint,start_circlePt)>5 && alreadyDrawn)
-            {
-                qDebug()<<"were moving the tip Circle";
-                CircleBuffer.prepend(currCircle);
-                robotSequence.prepend(CIRCLE);
-                moveTipAbove();
-                // endLinePoint = start_circlePt;
-                alreadyDrawn = false;
-                return;
-            }else
-            {
-                endLinePoint = prev_circlePt;
-                alreadyDrawn = true;
-            }
-            QVector2D end_circlePt, mid_circlePt, start_circlePt;
-            start_circlePt.setX(center.x() + (radius * qCos(qDegreesToRadians(start_angle))));
-            start_circlePt.setY(center.y() + (radius * qSin(qDegreesToRadians(start_angle))));
-            robotCirclePts_vec.append(start_circlePt);
-
-            if(angle_range==360){end_angle = mid_angle; mid_angle = angle_range/4 + start_angle; drawCircle = true;}
-
-            mid_circlePt.setX(center.x() + (radius * qCos(qDegreesToRadians(mid_angle))));
-            mid_circlePt.setY(center.y() + (radius * qSin(qDegreesToRadians(mid_angle))));
-            robotCirclePts_vec.append(mid_circlePt);
-
-            end_circlePt.setX(center.x() + (radius * qCos(qDegreesToRadians(end_angle))));
-            end_circlePt.setY(center.y() + (radius * qSin(qDegreesToRadians(end_angle))));
-
-            if(drawCircle){lastPoint = start_circlePt.toVector3D();}
-            else{lastPoint = end_circlePt.toVector3D();}
-
-            robotCirclePts_vec.append(end_circlePt);
-            calculateL1_new(Plane2BasePoint(center.toVector3D()));
-            lastPoint = endLinePoint;
-
-            // if(drawCircle){PointsBuffer.prepend(start_circlePt);robotSequence.prepend(POINT);}
-            // PointsBuffer.prepend(end_circlePt);  robotSequence.prepend(POINT);
-            // PointsBuffer.prepend(mid_circlePt);  robotSequence.prepend(POINT);
-            // PointsBuffer.prepend(start_circlePt);robotSequence.prepend(POINT);
-
-            CirclePreview(currCircle);
-            robot_moveCircular(robotCirclePts_vec);
-            // _robotKinematik->WaitForPositionReached();
-//            PointsBuffer.prepend(lastPoint);robotSequence.prepend(POINT);
-        }
-        else
-        {
-            if(end_angle > start_angle)
-            {
-                for (float angle = end_angle-angleStep; angle >= start_angle;angle -= angleStep)
-                {
-                    QVector2D circlePt;
-                    circlePt.setX(center.x() + (radius * qCos(qDegreesToRadians(angle))));
-                    circlePt.setY(center.y() + (radius * qSin(qDegreesToRadians(angle))));
-                    LinesBuffer.prepend({circlePt.toVector3D(),prev_circlePt.toVector3D()});
-                    robotSequence.prepend(LINE);
-                    prev_circlePt = circlePt;
-                }
-            }else
-            {
-                for (float angle = end_angle+angleStep; angle <= start_angle;angle += angleStep)
-                {
-                    QVector2D circlePt;
-                    circlePt.setX(center.x() + (radius * qCos(qDegreesToRadians(angle))));
-                    circlePt.setY(center.y() + (radius * qSin(qDegreesToRadians(angle))));
-                    LinesBuffer.prepend({circlePt.toVector3D(),prev_circlePt.toVector3D()});
-                    robotSequence.prepend(LINE);
-                    prev_circlePt = circlePt;
-                }
-            }
-            lastPoint = prev_circlePt;
-            // LinesBuffer.prepend({endLinePoint,prev_circlePt.toVector3D()});
-            // robotSequence.prepend(LINE);
-//            LinesBuffer.prepend({endLinePoint,prev_circlePt.toVector3D()});
-//            robotSequence.prepend(LINE);
-            initCirclePointsSpeedUp(angle_range);
-
-            if (_simulationMode)
-            {
-                _waitingForRobot = false;
-                robDraw_onTimeout();
-                return;
-            }
-        }
-    }else{stopTimer_goHome();}
-}
-
-
-void RobotDraw::robotdrawPointUP()
-{
-    if(!PointsUPBuffer.isEmpty())
-    {
-        QVector3D planePoint = PointsUPBuffer.takeFirst();
-        planePoint.setZ(50);
-        moveAboveCounter=1;
-        robot_setPoint(Plane2RobotPoint(planePoint));
-        slowDownRobot();
-        qDebug()<<"slowing Down";
-        lastPoint = planePoint;
-
-        _waitingForRobot = false;
-        robDraw_onTimeout();
-        return;
-    }
-    else {stopTimer_goHome();}
-}
-
-
-void RobotDraw:: robot_setPoint(QVector3D position)
-{
-    qDebug() << "robot_setPoint: sim=" << _simulationMode
-                //later
-             << "connected=" << _robot->IsConnected()
-             << "timerTime=" << _timerTime;
-
-    calculateL1_new(Robot2BasePoint(position));
-    position+=QVector3D(diff_l1,0,0);
-
-    _robotKinematik->RobotPosition::setPoint(position.x(),
-                              position.y(),
-                              position.z(),
-                              a,b,c,l1);
-    _robotKinematik->invers();
-
-    _robotKinematik->ToolMovement(Transformations::C,-_robotKinematik->j6());
-
-    // --- Realer Roboter ---
-    if (!_simulationMode)
-    {
-        if(moveAboveCounter < 2)
-            _robot->UpdatePosition();
-        else
-            _robot->UpdatePositionLinear();
-
-        _waitingForRobot = true;
-        qDebug()<<"waiting";
-        // ⭐ NEU: Polling statt connect()
-        waitingForPositionReached();
-        // robDraw_onTimeout();
-        _waitingForRobot = false;
-        return;
-    }
-
-    // --- Simulation ---
-    _waitingForRobot = true;
-    QTimer::singleShot(_timerTime, this, &RobotDraw::onRobotPositionReached);
-    // --- Simulation ---
-
-    // if(_robot->IsConnected())
-    // {
-    //     qDebug()<<"mpveAbove"<<moveAboveCounter;
-    //     if(moveAboveCounter<2){_robot->UpdatePosition();qDebug()<<"MOV";}
-    //     else                  {_robot->UpdatePositionLinear();qDebug()<<"MVS";}
-    //     qDebug()<<"also waiting";
-
-    //     _robotKinematik->WaitForPositionReached();
-    //     qDebug()<<"done waiting";
-
-    // }
-
-
-}
-
-void RobotDraw::waitingForPositionReached(){
-    qDebug()<<"waiting";
-    // ⭐ NEU: Polling statt connect()
-    while (_waitingForRobot)
-    {
-
-        if (_robot->positionReachedFlag)
-        {
-            _robot->positionReachedFlag = false;
-            _waitingForRobot = false;
-            qDebug()<<"STOP _Waiting";
-        }
-
-        QThread::msleep(5);   // CPU freundlich
-        QCoreApplication::processEvents(); // UI bleibt responsive
-        // qDebug()<<"loop waiting";
-    }
-}
-void RobotDraw::robot_moveCircular(QVector <QVector2D> circlePoints)
-{
-    //Circle points 2 Joints
-    QVector <QVector <double>> J_Vec;
-
-    for(QVector2D point: circlePoints)
-    {
-        QVector3D pointRobot = Plane2RobotPoint(point.toVector3D() );
-        _robotKinematik->RobotPosition::setPoint(pointRobot.x(),
-                                                 pointRobot.y(),
-                                                 pointRobot.z(),
-                                                 a,b,c,l1     );
-        _robotKinematik->invers();
-        J_Vec.append({_robotKinematik->j1(),_robotKinematik->j2(),_robotKinematik->j3(),_robotKinematik->j4(),_robotKinematik->j5(),0,_robotKinematik->j7()});
-    }
-    qDebug()<<"Doin MVC/MVR";
-    //Later
-    if (!_simulationMode && _robot->IsConnected())
-    {
-        _robot->MoveCircularJ(J_Vec[0], J_Vec[1], J_Vec[2], l1, drawCircle);
-        drawCircle = false;
-        _waitingForRobot = true;
-        waitingForPositionReached();
-        onRobotPositionReached();
-        return;
-
-    }
-
-    // qDebug()<<"the Joints :D"<<J_Vec;
-    // _robot->MoveCircularJ(J_Vec[0],J_Vec[1],J_Vec[2],l1,drawCircle);
-    _waitingForRobot = true;
-
-    QTimer::singleShot(_timerTime, this, &RobotDraw::onRobotPositionReached);
-}
 
 
 void RobotDraw::UpdatePlanePosition()
@@ -1081,8 +602,7 @@ void RobotDraw::calculateL1_new(QVector3D adjustPoint)
     QVector3D line_direction_3d  = robotMat.column(0).toVector3D();
     QVector3D axisLift_3d        = QVector3D(0,0,277);
     adjustRobotRangeHeigth(Base2RobotPoint(adjustPoint).z());
-    // qDebug()<<Base2RobotPoint(adjustPoint).z();
-    // qDebug()<<"rangeChanged"<<robotRange;
+
     float     prefRob_range      = robotRange;
     float     maxRob_range       = 1400;
     QVector <QVector3D> solutionVec_3d;
@@ -1193,56 +713,6 @@ void RobotDraw::setL1(double val)
 }
 
 
-//void RobotDraw::moveTipAbove()
-//{
-//    QVector3D prev_linePt = endLinePoint;
-//    QVector3D next_linePt = startLinePoint;
-//    qDebug()<<"start:"<<startLinePoint<<"end:"<<endLinePoint;
-//    qDebug()<<"moving tip above";
-//    prev_linePt.setZ(50);next_linePt.setZ(50);
-//    PointsBuffer.prepend(next_linePt);robotSequence.prepend(POINT);
-//    PointsBuffer.prepend(prev_linePt);robotSequence.prepend(POINT);
-//    moveAboveCounter = 0;
-
-//}
-//void RobotDraw::moveTipAbove()
-//{
-//    QVector3D next_linePt = startLinePoint;
-
-//    qDebug() << "moving tip above";
-//    qDebug() << "start:" << startLinePoint
-//             << "end:" << endLinePoint;
-
-//    next_linePt.setZ(50);
-
-//    // Nur über den neuen Startpunkt fahren
-//    PointsBuffer.prepend(next_linePt);
-//    robotSequence.prepend(POINT);
-
-//    moveAboveCounter = 0;
-//}
-
-void RobotDraw::moveTipAbove()
-{
-    QVector3D currentPoint = endLinePoint;
-    QVector3D nextPoint = startLinePoint;
-
-    qDebug() << "moving tip above";
-    qDebug() << "current:" << currentPoint;
-    qDebug() << "next:" << nextPoint;
-
-    // 2. Über den Startpunkt der nächsten Linie fahren
-    PointsUPBuffer.prepend(nextPoint);
-    robotSequence.prepend(POINT_UP);
-
-    // 1. Senkrecht über den aktuellen Endpunkt
-    PointsUPBuffer.prepend(currentPoint);
-    robotSequence.prepend(POINT_UP);
-
-
-    moveAboveCounter = 0;
-}
-
 
 void RobotDraw::CirclePreview(QVariantList circleList)
 {
@@ -1284,7 +754,7 @@ void RobotDraw::CirclePreview(QVariantList circleList)
 void RobotDraw::initCirclePointsSpeedUp(float angle_range){
     circlePoints_number = qRound(angle_range/angleStep);
     circlePoints_counter = 0;
-    changeTimerSpeed(5 );
+    // changeTimerSpeed(5);
 }
 
 
@@ -1378,91 +848,11 @@ bool RobotDraw::shiftVec_inPlane()
 }
 
 
-void RobotDraw::addLetter2Buffer()
-{
-    for (QVariantList list:currentLetter)
-    {
-        if(list.first()==LINE)
-        {
-            QVector2D startLine = list[1].value<QVector2D>();
-            QVector2D endLine   = list[2].value<QVector2D>();
-            AddLine2Buffer(startLine.toVector3D(),endLine.toVector3D());
-            qDebug()<<"line";
-        }
-        if(list.takeFirst()==CIRCLE)
-        {
-            AddCircle2Buffer(list);
-            qDebug()<<"Circle";
-        }
-    }
-}
-
-
-void RobotDraw::AddPoint2Buffer(QVector3D planePoint)
-{
-    PointsBuffer.append(planePoint);robotSequence.append(POINT);
-    emit drawPoint_Widget(Plane2BasePoint(planePoint));
-}
-
-
-void RobotDraw::AddPointUP2Buffer(QVector3D planePoint)
-{
-    PointsUPBuffer.append(planePoint);robotSequence.append(POINT_UP);
-}
-
-
-void RobotDraw::AddLine2Buffer(QVector3D planeLine1, QVector3D planeLine2)
-{
-    LinesBuffer.append({planeLine1,planeLine2});robotSequence.append(LINE);
-    emit drawLine(Plane2BasePoint(planeLine1),Plane2BasePoint(planeLine2));
-}
-
-
-void RobotDraw::AddCircle2Buffer(QVariantList circleList)
-{
-    CirclePreview(circleList);
-    CircleBuffer.append(circleList);robotSequence.append(CIRCLE);
-}
-
-
-// void RobotDraw::stopTimer_goHome()
-// {
-
-//     stopDrawTimer();
-//     QCoreApplication::processEvents();
-//     lastPoint.setZ(50);
-//     robot_setPoint(Plane2RobotPoint(lastPoint));
-//     dontDrawPoint = false;
-//     /*while(_timer->isActive()){}*//* {qDebug()<<"inWhile!";}*/
-//     _robotKinematik->setJoints(0,0,90,0,90,0,0);
-//     qDebug()<<"imHome";
-//     if(_robot->IsConnected()){speedUpRobot();_robot->UpdatePosition();slowDownRobot();}
-// }
-
-void RobotDraw::stopTimer_goHome()
-{
-    stopDrawTimer();
-    lastPoint.setZ(50);
-    robot_setPoint(Plane2RobotPoint(lastPoint));
-
-    _robotKinematik->setJoints(0,0,90,0,90,0,0);
-
-    if (_robot->IsConnected())
-    {
-        speedUpRobot();
-        _robot->UpdatePosition();
-        slowDownRobot();
-    }
-}
-
 void RobotDraw::setToolDist(float arg){
     float ToolDistPt_x = _plane->ToolDist_PtX;
     _plane->adjustToolOffset(arg);
     // robot_setPoint(Plane2RobotPoint(QVector3D(ToolDistPt_x,0,0)));
     QVector3D pt=QVector3D(ToolDistPt_x,0,0);
-    AddPointUP2Buffer(pt);
-    AddPoint2Buffer(pt);
-    AddPointUP2Buffer(pt);
     startZ=arg;
 
 }
@@ -1481,10 +871,7 @@ void RobotDraw::setXRotPt(float arg){
     _plane->setTranslation(_plane->translation()+dtBase);
     _plane->setRotationX(_plane->rotationX()-alpha);
 
-    AddPointUP2Buffer(QVector3D(0,0,0));
-    AddPoint2Buffer(QVector3D(0,0,0));
-    AddPointUP2Buffer(QVector3D(0,0,0));
-
+    enqueuePoint(QVector3D());
     prev_argX=arg;
     startX=arg;
 }
@@ -1503,9 +890,7 @@ void RobotDraw::setYRot(float arg){
     _plane->setRotationY(90-qRadiansToDegrees(alpha1));
     qDebug()<<dtRot;
 
-    AddPointUP2Buffer(QVector3D(ToolDistPt_x,-100,0));
-    AddPoint2Buffer(QVector3D(ToolDistPt_x,-100,0));
-    AddPointUP2Buffer(QVector3D(ToolDistPt_x,-100,0));
+    enqueuePoint(QVector3D(ToolDistPt_x,-100,0));
     prev_argY=arg;
 
     startY=arg;

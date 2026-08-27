@@ -14,22 +14,15 @@ RobotDrawUi::RobotDrawUi(Kinematik *robotKinematik,Robot *robot, QVector3D sled_
     _robControl = robControl;
 
     _robDraw->moveToThread(&robotThread);
-    qDebug()<<"robotdrawui thread"<< QThread::currentThreadId();
+
     connect(&robotThread,  &QThread::finished, _robDraw,&QObject::deleteLater);
-//    connect(_robDraw, &RobotDraw::startTimer,this, &RobotDrawUi::startDrawTimer);
-//    connect(_robDraw, &RobotDraw::stopTimer,this, &RobotDrawUi::stopDrawTimer);
     connect(_robDraw, &RobotDraw::drawLine,_widget3d, &Widget3D::addCylinderBetweenPoints);
-//    connect(_robDraw, &RobotDraw::drawPoint_Widget,this, &RobotDrawUi::widgetDrawPoint);
     connect(_robDraw, &RobotDraw::drawPoint_Widget,_widget3d, &Widget3D::drawPoint);
-//    connect(_robDraw, &RobotDraw::changeTimerSpeed,this, &RobotDrawUi::increaseTimerSpeed);
-    connect(this,&RobotDrawUi::startDrawing,_robDraw,&RobotDraw::startDrawTimer);
-    connect(this,&RobotDrawUi::stopDrawing,_robDraw,&RobotDraw::stopDrawTimer);
+    connect(this,&RobotDrawUi::startDrawing,_robDraw,&RobotDraw::startSequence);
+    connect(this,&RobotDrawUi::stopDrawing,_robDraw,&RobotDraw::stopSequence);
     connect(this,&RobotDrawUi::changeSpeed,_robDraw,&RobotDraw::setTimerTime);
     connect(_polarisGUI,&MainWindow::sendConnection,this,&RobotDrawUi::getConnectionPolaris);
-//    connect(_robDraw, &RobotDraw::robotConnectionStatus,this, &RobotDrawUi::setRobotCheckbox);
-//    qDebug()<<"another one";
-//    connect(_robControl,&RobotControl::connectStatus,this, &RobotDrawUi::setRobotCheckbox);
-//    qDebug()<<"Yes";
+
     mouseFilter = new MousePositionFilter(ui->graphicsView->viewport());
     ui->graphicsView->viewport()->installEventFilter(mouseFilter);
 
@@ -60,17 +53,6 @@ RobotDrawUi::~RobotDrawUi()
 void RobotDrawUi::getMaterial(Qt3DExtras::QDiffuseSpecularMaterial* material)
 {
     _material=material;
-}
-void RobotDrawUi::planeRegistration()
-{
-    _robDraw->AddPointUP2Buffer(QVector3D(0,300,10));
-    _robDraw->AddPoint2Buffer(QVector3D(0,300,0));
-    _robDraw->AddPointUP2Buffer(QVector3D(0,300,10));
-
-    _robDraw->AddPointUP2Buffer(QVector3D(100,300,10));
-    _robDraw->AddPoint2Buffer(QVector3D(100,300,0));
-    _robDraw->AddPointUP2Buffer(QVector3D(100,300,10));
-
 }
 
 
@@ -105,24 +87,6 @@ void RobotDrawUi::on_timerSpeedSlider_sliderMoved(int position)
     qDebug()<<position;
 }
 
-
-
-//void RobotDrawUi::on_pushButton_drawLinePoint_clicked()
-//{
-//    P1=QVector2D(ui->doubleSpinBox_x1->value(),ui->doubleSpinBox_y1->value());
-//    P2=QVector2D(ui->doubleSpinBox_x2->value(),ui->doubleSpinBox_y2->value());
-//    if(ui->radioButton_Point->isChecked()){
-
-//        _robDraw->AddPoint2Buffer(P1.toVector3D());
-//        _robDraw->AddPoint2Buffer(P1.toVector3D()+QVector3D(0,0,50));
-//    }else{
-//        _robDraw->AddLine2Buffer(P1,P2);
-//        _widget3d->addCylinderBetweenPoints(P1.toVector3D(),P2.toVector3D());
-//        _robDraw->dontDrawPoint = false;
-//    }
-//     preview_isDrawn = true;
-//    // _widget3d->drawPoint(P2,5,QColor(0,255,255));
-//}
 
 void RobotDrawUi::on_pushButton_drawLinePoint_clicked()
 {
@@ -519,7 +483,6 @@ void RobotDrawUi::on_pushButton_lift_clicked()
 void RobotDrawUi::clearAll(){
     _widget3d->deleteAllLines();
     _widget3d->deleteAllPoints();
-    _robDraw->clearBuffers();
     removeAllItems();
     preview_isDrawn = true;
     _robDraw->dontDrawPoint = false;
@@ -548,7 +511,7 @@ void RobotDrawUi::on_pushButton_testX_clicked()
     clearAll();
     QVector3D firstPt  =QVector3D(0,0,0);
     QVector3D secondPt =QVector3D(_plane->ToolDist_PtX,0,0);
-    _robDraw->AddLine2Buffer(firstPt,secondPt);
+    _robDraw->enqueueLine(firstPt,secondPt);
 
 }
 
@@ -559,7 +522,7 @@ void RobotDrawUi::on_pushButton_testY_clicked()
     clearAll();
     QVector3D firstPt  =QVector3D(_plane->ToolDist_PtX,0,0);
     QVector3D secondPt =QVector3D(_plane->ToolDist_PtX,-100,0);
-    _robDraw->AddLine2Buffer(firstPt,secondPt);
+    _robDraw->enqueueLine(firstPt,secondPt);
 
 
 }
@@ -570,9 +533,9 @@ void RobotDrawUi::on_pushButton_testDistance_clicked()
 {
 
     clearAll();
-    _robDraw->AddPointUP2Buffer(QVector3D(_plane->ToolDist_PtX,0,0));
-    _robDraw->AddPoint2Buffer(QVector3D(_plane->ToolDist_PtX,0,0));
-    _robDraw->AddPointUP2Buffer(QVector3D(_plane->ToolDist_PtX,0,0));
+    //Lateraligator
+    _robDraw->buildTestQueue();
+    // _robDraw->enqueuePoint(QVector3D(_plane->ToolDist_PtX,0,0));
 
 }
 

@@ -43,23 +43,38 @@ void RobotDraw::buildTestQueue()
 
     enqueueCircle(circle);
 
-
-    enqueueCircle(circle);
     commandQueue.enqueue({
-        CommandType::Home,
-        QVector3D()
+        CommandType::PenUp,
+        currentTrajectoryEnd
     });
+
+    enqueueMovePoint(QVector3D(-50,100,50));
 
     shiftVector = QVector2D(-180,170-shifty);
     constructLetters("HELLO");
 
+    commandQueue.enqueue({
+        CommandType::PenUp,
+        currentTrajectoryEnd
+    });
 
+     enqueueMovePoint(QVector3D(0,0,50));
     shiftVector = QVector2D(-180,-280-shifty);
     constructLetters("WORLD");
 
     qDebug() << "Queue Size =" << commandQueue.size();
 }
 
+void RobotDraw::enqueueMovePoint(QVector3D point)
+{
+    commandQueue.enqueue({
+        CommandType::MoveTo,
+        point
+    });
+
+    trajectoryStarted = true;
+    currentTrajectoryEnd = point;
+}
 
 void RobotDraw::startSequence()
 {
@@ -354,10 +369,13 @@ void RobotDraw::enqueueLine(
     }
     else if((start - currentTrajectoryEnd).length() > 1.0)
     {
-        commandQueue.enqueue({
-            CommandType::PenUp,
-            currentTrajectoryEnd
-        });
+        if(!movePointQueued)
+        {
+            commandQueue.enqueue({
+                CommandType::PenUp,
+                currentTrajectoryEnd
+            });
+        }
 
         commandQueue.enqueue({
             CommandType::MoveTo,
@@ -368,6 +386,8 @@ void RobotDraw::enqueueLine(
             CommandType::PenDown,
             start
         });
+
+        movePointQueued = false;
     }
 
     commandQueue.enqueue({

@@ -33,12 +33,13 @@ public:
     double robotRange = 1000;
     float startX=0,startY=0,startZ=0;
 
+
     // void robDraw_onTimeout();
     void constructLetters (QString letter_Str);
     void resetShiftVector ();
     void initLetterSize   (float sizeFactor);
     void UpdatePlanePosition();
-
+    bool queuePenDown;
     void setToolDist(float arg);
     void setXRotPt(float arg);
     QVector3D Plane2BasePoint (QVector3D point3D){return QVector3D(_plane->matrix() * point3D);}
@@ -148,6 +149,8 @@ private:
     void enqueueLetter();
     QVector3D currentTrajectoryEnd;
     bool trajectoryStarted = false;
+    bool movePointQueued=false;
+    void enqueueMovePoint(QVector3D point);
 public slots:
     void startSequence();      // Startet Sequenz (ohne Timer)
     void stopSequence();       // Stoppt Sequenz

@@ -535,7 +535,7 @@ void RobotDrawUi::on_pushButton_testDistance_clicked()
     clearAll();
     //Lateraligator
     _robDraw->buildTestQueue();
-    // _robDraw->enqueuePoint(QVector3D(_plane->ToolDist_PtX,0,0));
+//     _robDraw->enqueuePoint(QVector3D(_plane->ToolDist_PtX,0,0));
 
 }
 

@@ -60,7 +60,6 @@ private:
 
     bool  drawCircle       = false;
     bool start_2x = true;
-
     int circlePoints_counter;
 
     float angleStep        = 10;
@@ -108,7 +107,7 @@ private:
     void setL1(double val);
     float calculateAngleBetweenVectors(QVector3D vectorA, QVector3D vectorB);
     void  calculateL1_new(QVector3D adjustPoint);
-    void  CirclePreview(QVariantList circleList);
+    void  CirclePreview(QVariantList circleList,bool enqueue);
     void adjustRobotRangeHeigth(float height);
 
     enum class CommandType
@@ -143,7 +142,7 @@ private:
     void executeNext();
     void executeCircle(RobotCommand cmd);
 
-    QVector3D simulateMovement(QVector3D planePoint);
+    void simulateMovement(QVector3D planePoint);
     void simulateRobot();
     bool penDown;
     void enqueueLetter();

@@ -22,6 +22,7 @@ RobotDrawUi::RobotDrawUi(Kinematik *robotKinematik,Robot *robot, QVector3D sled_
     connect(this,&RobotDrawUi::stopDrawing,_robDraw,&RobotDraw::stopSequence);
     connect(this,&RobotDrawUi::changeSpeed,_robDraw,&RobotDraw::setTimerTime);
     connect(_polarisGUI,&MainWindow::sendConnection,this,&RobotDrawUi::getConnectionPolaris);
+    connect(_robDraw,&RobotDraw::robotConnectionStatus,this,&RobotDrawUi::setRobotCheckbox);
 
     mouseFilter = new MousePositionFilter(ui->graphicsView->viewport());
     ui->graphicsView->viewport()->installEventFilter(mouseFilter);
@@ -125,19 +126,6 @@ void RobotDrawUi::on_pushButton_drawLinePoint_clicked()
 }
 
 
-//void RobotDrawUi::on_pushButton_drawCircle_clicked()
-//{
-//    QVariantList circleList;
-//    float radius = ui->doubleSpinBox_radius->value();
-//    P1=QVector2D(ui->doubleSpinBox_XMid->value(),ui->doubleSpinBox_YMid->value());
-//    circleList.append(radius);
-//    circleList.append(P1);
-//    circleList.append(QVector2D(0,360));
-//    _robDraw->AddLine2Buffer(QVector3D(P1.x()+radius,P1.y(),0),QVector3D(P1.x()+radius,P1.y(),0));
-//    _robDraw->AddCircle2Buffer(circleList);
-//    _robDraw->dontDrawPoint = false;
-//    preview_isDrawn = true;
-//}
 void RobotDrawUi::on_pushButton_drawCircle_clicked()
 {
     float radius = ui->doubleSpinBox_radius->value();
@@ -534,8 +522,8 @@ void RobotDrawUi::on_pushButton_testDistance_clicked()
 
     clearAll();
     //Lateraligator
-    _robDraw->buildTestQueue();
-//     _robDraw->enqueuePoint(QVector3D(_plane->ToolDist_PtX,0,0));
+    // _robDraw->buildTestQueue();
+    _robDraw->enqueuePoint(QVector3D(_plane->ToolDist_PtX,0,0));
 
 }
 

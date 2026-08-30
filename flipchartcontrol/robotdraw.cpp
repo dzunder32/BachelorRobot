@@ -19,7 +19,7 @@ RobotDraw::RobotDraw(Kinematik *robotKinematik, Robot *robot, QVector3D sled_pos
     UpdatePlanePosition();
     initLetterSize(1);
     _sequenceRunning=false;
-    buildTestQueue();
+    commandQueue.clear();
 }
 
 RobotDraw::~RobotDraw()
@@ -50,6 +50,9 @@ void RobotDraw::buildTestQueue()
 
     enqueueMovePoint(QVector3D(-50,100,50));
 
+    commandQueue.removeLast();
+    // commandQueue.removeFirst();
+
     shiftVector = QVector2D(-180,170-shifty);
     constructLetters("HELLO");
 
@@ -58,7 +61,9 @@ void RobotDraw::buildTestQueue()
         currentTrajectoryEnd
     });
 
-     enqueueMovePoint(QVector3D(0,0,50));
+    enqueueMovePoint(QVector3D(0,0,50));
+    commandQueue.removeLast();
+
     shiftVector = QVector2D(-180,-280-shifty);
     constructLetters("WORLD");
 
@@ -94,27 +99,32 @@ void RobotDraw::startSequence()
 }
 void RobotDraw::stopSequence()
 {
-    commandQueue.clear();
+    // commandQueue.clear();
 
     trajectoryStarted = false;
-    currentTrajectoryEnd = QVector3D();
+    // currentTrajectoryEnd = QVector3D();
 
-    penDown = false;
+    // penDown = false;
 
     _sequenceRunning = false;
-    qDebug() << "=== NEW TRAJECTORY READY ===";
+    // qDebug() << "=== NEW TRAJECTORY READY ===";
 }
 
+
+void RobotDraw::commandFinished()
+{
+    qDebug() << "COMMAND FINISHED";
+
+    executeNext();
+}
 
 void RobotDraw::executeNext()
 {
 
     qDebug() << "========== executeNext ==========";
-        qDebug() << "sequenceRunning:" << _sequenceRunning;
-        qDebug() << "queue size:" << commandQueue.size();
-        qDebug() << "start_2x:" << start_2x;
-        qDebug() << "trajectoryStarted:" << trajectoryStarted;
-        qDebug() << "currentTrajectoryEnd:" << currentTrajectoryEnd;
+    qDebug() << "queue size:" << commandQueue.size();
+
+    emit robotConnectionStatus(_robot->IsConnected());
 
     if(!_sequenceRunning)
         return;
@@ -195,7 +205,7 @@ void RobotDraw::simulateRobot()
         );
 }
 
-QVector3D RobotDraw::simulateMovement(QVector3D planePoint)
+void RobotDraw::simulateMovement(QVector3D planePoint)
 {
     calculateL1_new(Plane2BasePoint(planePoint));
     QVector3D robotPoint = Plane2RobotPoint(planePoint);
@@ -210,14 +220,13 @@ QVector3D RobotDraw::simulateMovement(QVector3D planePoint)
 
     _robotKinematik->ToolMovement(Transformations::C,-_robotKinematik->j6());
 
-    return robotPoint;
 }
 
 void RobotDraw::executeDraw(QVector3D point)
 {
     qDebug() << "DRAW TO" << point;
 
-    QVector3D robotPoint = simulateMovement(point);
+    simulateMovement(point);
     qDebug()<<"robotPoint"<<point;
     if(penDown){
         emit drawLine(Plane2BasePoint(currentTrajectoryEnd),Plane2BasePoint(point));
@@ -242,7 +251,7 @@ void RobotDraw::executePenUp(QVector3D point)
     qDebug() << "PEN UP";
     point+=QVector3D(0,0,50);
     // point.setZ(50);
-    QVector3D robotPoint = simulateMovement(point);
+    simulateMovement(point);
     penDown = false;
     if(_robot->IsConnected()||_simulationMode)
     {
@@ -258,7 +267,7 @@ void RobotDraw::executePenDown(QVector3D point)
 {
     qDebug() << "PEN DOWN"<< point;
 
-    QVector3D robotPoint = simulateMovement(point);
+    simulateMovement(point);
     penDown = true;
     currentTrajectoryEnd = point;
 
@@ -321,7 +330,9 @@ void RobotDraw::executeCircle(RobotCommand cmd)
 
     robotCirclePts_vec.append(end_circlePt);
 
-    currentTrajectoryEnd = end_circlePt.toVector3D();
+    currentTrajectoryEnd = start_circlePt.toVector3D();
+
+    initCirclePointsSpeedUp(angle_range);
 
     calculateL1_new(Plane2BasePoint(center.toVector3D()));
 
@@ -341,12 +352,14 @@ void RobotDraw::executeCircle(RobotCommand cmd)
     if(_robot->IsConnected()||_simulationMode)
     {
         _robot->MoveCircularJ(J_Vec[0], J_Vec[1], J_Vec[2], l1, cmd.fullCircle);
+        CirclePreview(currCircle,false);
+
     }
     else
     {
+        // CirclePreview(currCircle,true);
         simulateRobot();
     }
-    CirclePreview(currCircle);
 }
 
 void RobotDraw::enqueueLine(
@@ -479,7 +492,11 @@ void RobotDraw::enqueueCircle(const QVariantList& circleData)
     {
         currentTrajectoryEnd = endCirclePoint;
     }
-    CirclePreview(circleData);
+    if(!_robot->IsConnected())
+    {   CirclePreview(circleData,true);}
+    else{
+        CirclePreview(circleData,false);
+    }
 }
 
 void RobotDraw::enqueuePoint(QVector3D point)
@@ -502,13 +519,6 @@ void RobotDraw::enqueuePoint(QVector3D point)
     trajectoryStarted = true;
     currentTrajectoryEnd = point;
     drawPoint_Widget(Plane2BasePoint(point));
-}
-
-void RobotDraw::commandFinished()
-{
-    qDebug() << "COMMAND FINISHED";
-
-    executeNext();
 }
 
 
@@ -677,10 +687,6 @@ void RobotDraw::calculateL1_new(QVector3D adjustPoint)
                 multipleSolutions = true;
             }
             else{
-//                qDebug()<<"side Chick bad!";
-//                qDebug()<<rectCheckY<<rectCheckZ;
-//                qDebug()<<"plane not in Rect...check Spheres";
-
                 if(distPlaneSphere1_3d.length()<maxRob_range){
 //                    qDebug()<<"in Sphere1";
                    solutionVec_3d.append(S2);
@@ -734,7 +740,7 @@ void RobotDraw::setL1(double val)
 
 
 
-void RobotDraw::CirclePreview(QVariantList circleList)
+void RobotDraw::CirclePreview(QVariantList circleList,bool enqueue)
 {
     float     radius      = circleList[0].toFloat();
     QVector2D center      = circleList[1].value<QVector2D>();
@@ -744,27 +750,42 @@ void RobotDraw::CirclePreview(QVariantList circleList)
     float    end_angle    = angleLimits[1];
 
     QVector2D prev_circlePt;
-    prev_circlePt.setX(center.x() + (radius * qCos(qDegreesToRadians(end_angle))));
-    prev_circlePt.setY(center.y() + (radius * qSin(qDegreesToRadians(end_angle))));
+    prev_circlePt.setX(center.x() + (radius * qCos(qDegreesToRadians(start_angle))));
+    prev_circlePt.setY(center.y() + (radius * qSin(qDegreesToRadians(start_angle))));
+
+    // currentTrajectoryEnd = prev_circlePt;
 
     if(end_angle>start_angle)
     {
-        for (float angle = end_angle - angleStep; angle >= start_angle; angle -= angleStep)
+        for (float angle = start_angle; angle <= end_angle; angle += angleStep)
         {
             QVector2D circlePt;
             circlePt.setX(center.x() + (radius * qCos(qDegreesToRadians(angle))));
             circlePt.setY(center.y() + (radius * qSin(qDegreesToRadians(angle))));
+            qDebug() << "prev" << prev_circlePt;
+            qDebug() << "curr" << circlePt;
+            if(enqueue){    /*commandQueue.enqueue({CommandType::DrawTo,prev_circlePt});*/
+                            commandQueue.enqueue({CommandType::DrawTo,circlePt});
+            }
+            else{   }
             emit drawLine(Plane2BasePoint(circlePt),Plane2BasePoint(prev_circlePt));
+
             prev_circlePt = circlePt;
         }
     }else
     {
-        for (float angle = end_angle + angleStep; angle <= start_angle; angle += angleStep)
+        for (float angle = start_angle; angle >= end_angle; angle -= angleStep)
         {
             QVector2D circlePt;
             circlePt.setX(center.x() + (radius * qCos(qDegreesToRadians(angle))));
             circlePt.setY(center.y() + (radius * qSin(qDegreesToRadians(angle))));
+
+            if(enqueue){    /*commandQueue.enqueue({CommandType::DrawTo,prev_circlePt})*/;
+                            commandQueue.enqueue({CommandType::DrawTo,circlePt});
+            }
+            else {  emit drawLine(Plane2BasePoint(circlePt),Plane2BasePoint(prev_circlePt));}
             emit drawLine(Plane2BasePoint(circlePt),Plane2BasePoint(prev_circlePt));
+
             prev_circlePt = circlePt;
         }
     }

@@ -117,6 +117,7 @@ int main(int argc, char *argv[])
     plane->setTranslation(linAxis->sled_position+QVector3D(-500,300,500));
     plane->setRotation(QQuaternion::fromEulerAngles(QVector3D(90.01,0,0)));
     plane->setRotation(plane->rotation() * QQuaternion::fromAxisAndAngle(QVector3D(0,1,0),90));
+    // plane->setRotation(plane->rotation() * QQuaternion::fromAxisAndAngle(QVector3D(1,0,0),30));
 
     Robot *robot = new Robot("143.93.135.15",10001);
 //    robot->moveToThread(robot);

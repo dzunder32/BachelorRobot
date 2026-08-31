@@ -66,19 +66,7 @@ Widget3D::Widget3D(QWidget *parent) : QWidget(parent)
     PolarisVals=ToolVals;
     CalibratorVals=ToolVals;
 
-    // Create a new entity
-    // Qt3DCore::QEntity *planeToolEntity = new Qt3DCore::QEntity(_rootEntity);
-    // // Create a sphere mesh and set its radius
-    // Qt3DExtras::QSphereMesh *sphere = new Qt3DExtras::QSphereMesh();
-    // sphere->setRadius(10);
-    // planeToolEntity->addComponent(sphere);
 
-    // // Create a material and set its diffuse color
-    // Qt3DExtras::QPhongMaterial *material = new Qt3DExtras::QPhongMaterial();
-    // material->setDiffuse(QColor(255,0,0));
-    // planeToolEntity->addComponent(material);
-    // // Create a transform and set its translation
-    // planeToolEntity->addComponent(planeToolTransform);
 
 }
 Widget3D::~Widget3D(){}

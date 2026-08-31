@@ -14,7 +14,6 @@ Robot::Robot(QString ip, int port)
 
     qDebug() << "Has signal positionReached:"
              << Robot::staticMetaObject.indexOfSignal("positionReached()");
-//    qDebug()<<"roboThread"<< QThread::currentThreadId();
 }
 
 void Robot::ConnectKinematik(RobotPosition* pos)
@@ -38,8 +37,6 @@ void Robot::ConnectKinematik(RobotPosition* pos)
 void Robot::_positionChanged()
 {
     _connetedRobotChangePosition=true;
-//    qDebug()<<_position->getTransformationMatrix();
-//    qDebug()<<"roboThread3"<< QThread::currentThreadId();
 
 }
 
@@ -175,8 +172,7 @@ void Robot::run()
 
     forever
     {
-//        qDebug()<<"im in forever!";
-//        qDebug()<<QThread::currentThreadId();
+
         if(_connect)
         {
 

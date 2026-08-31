@@ -118,7 +118,6 @@ void MainWindow::getData(QString data)
         {
             emit sendCalibratorData(RotTransData);
         }
-//        qDebug()<<"the Data:"<<RotTransData;
     }
     RotTransData.clear();
 }
@@ -132,11 +131,9 @@ void MainWindow::on_pushButton_clicked()
 void MainWindow::connectWidget(Widget3D* w)
 {
     widget=w;
-//    widget->setFileName(polaris->getFileName());
     connect(this,&MainWindow::sendToolData,widget,&Widget3D::getToolData);
     connect(this,&MainWindow::sendPolarisData,widget,&Widget3D::getPolarisData);
     connect(this,&MainWindow::sendCalibratorData,widget,&Widget3D::getCalibratorData);
-
 }
 
 void MainWindow::addRomFile()

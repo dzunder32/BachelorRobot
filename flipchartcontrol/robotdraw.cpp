@@ -17,7 +17,7 @@ RobotDraw::RobotDraw(Kinematik *robotKinematik, Robot *robot, QVector3D sled_pos
     setL1(0);
     robotMat.rotate(90,QVector3D(0,0,1));
     UpdatePlanePosition();
-    initLetterSize(1);
+    initLetterSize(0.5);
     _sequenceRunning=false;
     commandQueue.clear();
 }
@@ -51,8 +51,9 @@ void RobotDraw::buildTestQueue()
     enqueueMovePoint(QVector3D(-50,100,50));
 
     commandQueue.removeLast();
-    // commandQueue.removeFirst();
+//    commandQueue.removeFirst();
 
+    initLetterSize(1);
     shiftVector = QVector2D(-180,170-shifty);
     constructLetters("HELLO");
 
@@ -67,19 +68,10 @@ void RobotDraw::buildTestQueue()
     shiftVector = QVector2D(-180,-280-shifty);
     constructLetters("WORLD");
 
+
     qDebug() << "Queue Size =" << commandQueue.size();
 }
 
-void RobotDraw::enqueueMovePoint(QVector3D point)
-{
-    commandQueue.enqueue({
-        CommandType::MoveTo,
-        point
-    });
-
-    trajectoryStarted = true;
-    currentTrajectoryEnd = point;
-}
 
 void RobotDraw::startSequence()
 {
@@ -252,6 +244,7 @@ void RobotDraw::executePenUp(QVector3D point)
     point+=QVector3D(0,0,50);
     // point.setZ(50);
     simulateMovement(point);
+    _robot->slowDown();
     penDown = false;
     if(_robot->IsConnected()||_simulationMode)
     {
@@ -266,7 +259,7 @@ void RobotDraw::executePenUp(QVector3D point)
 void RobotDraw::executePenDown(QVector3D point)
 {
     qDebug() << "PEN DOWN"<< point;
-
+    _robot->speedUp();
     simulateMovement(point);
     penDown = true;
     currentTrajectoryEnd = point;
@@ -330,8 +323,8 @@ void RobotDraw::executeCircle(RobotCommand cmd)
 
     robotCirclePts_vec.append(end_circlePt);
 
-    currentTrajectoryEnd = start_circlePt.toVector3D();
-
+//    currentTrajectoryEnd = start_circlePt.toVector3D();
+    currentTrajectoryEnd = end_circlePt.toVector3D();
     initCirclePointsSpeedUp(angle_range);
 
     calculateL1_new(Plane2BasePoint(center.toVector3D()));
@@ -412,6 +405,41 @@ void RobotDraw::enqueueLine(
 
     drawLine(Plane2BasePoint(start),Plane2BasePoint(end));
 }
+
+
+void RobotDraw::enqueueMovePoint(QVector3D point)
+{
+    commandQueue.enqueue({
+        CommandType::MoveTo,
+        point
+    });
+
+    trajectoryStarted = true;
+    currentTrajectoryEnd = point;
+}
+
+void RobotDraw::enqueuePoint(QVector3D point)
+{
+    commandQueue.enqueue({
+        CommandType::MoveTo,
+        point + QVector3D(0,0,50)
+    });
+
+    commandQueue.enqueue({
+        CommandType::PenDown,
+        point
+    });
+
+    commandQueue.enqueue({
+        CommandType::PenUp,
+        point
+    });
+
+    trajectoryStarted = true;
+    currentTrajectoryEnd = point;
+    drawPoint_Widget(Plane2BasePoint(point));
+}
+
 
 void RobotDraw::enqueueCircle(const QVariantList& circleData)
 {
@@ -497,28 +525,6 @@ void RobotDraw::enqueueCircle(const QVariantList& circleData)
     else{
         CirclePreview(circleData,false);
     }
-}
-
-void RobotDraw::enqueuePoint(QVector3D point)
-{
-    commandQueue.enqueue({
-        CommandType::MoveTo,
-        point + QVector3D(0,0,50)
-    });
-
-    commandQueue.enqueue({
-        CommandType::PenDown,
-        point
-    });
-
-    commandQueue.enqueue({
-        CommandType::PenUp,
-        point
-    });
-
-    trajectoryStarted = true;
-    currentTrajectoryEnd = point;
-    drawPoint_Widget(Plane2BasePoint(point));
 }
 
 
@@ -845,7 +851,7 @@ void RobotDraw::getLetterData(QChar char_letter)
     else
     {
         currentLetter = _letters->getLetterVec(char_letter);
-        qDebug()<<"CURRlETTER"<<currentLetter[0][0].value<int>();
+        qDebug()<<"CURRlETTER"<<char_letter;
 
         if(currentLetter[0][0].value<int>()==-1)
         {
@@ -859,7 +865,6 @@ void RobotDraw::getLetterData(QChar char_letter)
         }
     }
 }
-
 
 void RobotDraw::gotoNextBox()
 {
@@ -879,6 +884,11 @@ void RobotDraw::resetShiftVector()
     shiftVector.setY( _plane->yLimit/2 - yBoxSize + ySpace);
     qDebug()<<shiftVector;
 }
+
+void RobotDraw::clearQueue(){
+    commandQueue.clear();
+}
+
 
 
 bool RobotDraw::shiftVec_inPlane()
@@ -909,8 +919,8 @@ void RobotDraw::setXRotPt(float arg){
 
 
     _plane->planeToolTransform->setRotationY(_plane->planeToolTransform->rotationY()-alpha);
-    _plane->setTranslation(_plane->translation()+dtBase);
-    _plane->setRotationX(_plane->rotationX()-alpha);
+//    _plane->setTranslation(_plane->translation()+dtBase);
+//    _plane->setRotationX(_plane->rotationX()-alpha);
 
     enqueuePoint(QVector3D());
     prev_argX=arg;

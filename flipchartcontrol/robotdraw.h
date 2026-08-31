@@ -51,6 +51,7 @@ public:
     void buildTestQueue();
 
 
+    void clearQueue();
 private:
     Letters   *_letters;
     Widget3D  *_widget3d;

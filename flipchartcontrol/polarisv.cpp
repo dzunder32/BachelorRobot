@@ -545,14 +545,6 @@ int PolarisV::getFrame()
     return 0;
 }
 
-//void PolarisV::setRomFile(QString rom)
-//{
-//fileName=rom;
-//configurePassiveTools();
-////    passiveTool=rom+".rom";
-//initializeAndEnableTools();
-//}
-
 
 
 int PolarisV::getData(int number)

@@ -18,7 +18,7 @@
     <item>
      <widget class="QTabWidget" name="tabWidget">
       <property name="currentIndex">
-       <number>3</number>
+       <number>2</number>
       </property>
       <widget class="QWidget" name="tab">
        <property name="toolTip">
@@ -320,10 +320,10 @@
                   <number>2</number>
                  </property>
                  <property name="minimum">
-                  <double>-200.000000000000000</double>
+                  <double>-300.000000000000000</double>
                  </property>
                  <property name="maximum">
-                  <double>200.000000000000000</double>
+                  <double>300.000000000000000</double>
                  </property>
                  <property name="singleStep">
                   <double>1.000000000000000</double>
@@ -823,7 +823,7 @@
      <x>0</x>
      <y>0</y>
      <width>610</width>
-     <height>21</height>
+     <height>20</height>
     </rect>
    </property>
   </widget>

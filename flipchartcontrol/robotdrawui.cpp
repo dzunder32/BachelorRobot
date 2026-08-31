@@ -40,6 +40,7 @@ RobotDrawUi::RobotDrawUi(Kinematik *robotKinematik,Robot *robot, QVector3D sled_
     ui->checkBox_Robot->setAttribute(Qt::WA_TransparentForMouseEvents);
     ui->checkBox_Robot->setFocusPolicy(Qt::NoFocus);
     on_pushButton_load_clicked();
+    on_pushButton_reset_clicked();
 }
 
 RobotDrawUi::~RobotDrawUi()
@@ -60,7 +61,6 @@ void RobotDrawUi::getMaterial(Qt3DExtras::QDiffuseSpecularMaterial* material)
 
 void RobotDrawUi::on_pushButtonStart_clicked()
 {
-    // _robDraw->robotRange = ui->lineEdit_Range->text().toDouble();
     if(preview_isDrawn){
         _widget3d->deleteAllLines();
         _widget3d->deleteAllPoints();
@@ -68,9 +68,7 @@ void RobotDrawUi::on_pushButtonStart_clicked()
     }
 
     emit startDrawing();
-//    _robDraw->setTimerTime(ui->timerSpeedSlider->value());
     _robDraw->UpdatePlanePosition();
-    // _robDraw->robotRange = ui->lineEdit_3->text().toDouble();
 }
 
 
@@ -217,7 +215,6 @@ void RobotDrawUi::on_spinBox_dist_valueChanged(int arg1)
 {
     qDebug()<<arg1;
     clearAll();
-    // _plane->adjustToolOffset(float(arg1));
     _robDraw->setToolDist(arg1);
 }
 
@@ -522,8 +519,8 @@ void RobotDrawUi::on_pushButton_testDistance_clicked()
 
     clearAll();
     //Lateraligator
-    // _robDraw->buildTestQueue();
     _robDraw->enqueuePoint(QVector3D(_plane->ToolDist_PtX,0,0));
+//    _robDraw->buildTestQueue();
 
 }
 
@@ -541,6 +538,7 @@ void RobotDrawUi::on_pushButton_reset_clicked()
 {
     clearAll();
     _robDraw->resetShiftVector();
+    _robDraw->clearQueue();
 }
 
 void RobotDrawUi::on_pushButton_save_clicked()

@@ -16,6 +16,8 @@
 #include <QVector>
 #include <liveplot2.h>
 #include <QThread>
+#include <QTimer>
+#include <QRandomGenerator>
 
 
 class Widget3D : public QWidget
@@ -87,6 +89,8 @@ signals:
     void updatePlt(QVector <double> values);
     void updatePlt2(QVector <double> values);
     void sendAngle(float angle);
+    void updateRawData(QVector<double> values);
+
 
 };
 

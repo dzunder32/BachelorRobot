@@ -29,6 +29,63 @@ LivePlot::~LivePlot()
 {
     delete ui;
 }
+
+void LivePlot::addRawData(const QVector<double>& values)
+{
+    if (values.size() != 8)
+        return;
+
+    rawData.append(values);
+}
+
+void LivePlot::DataExtraction()
+{
+    QString name = configName.isEmpty() ? "_noName-" : configName;
+
+    QString filename = "Polaris-" + name
+                       + "-Val_" + QString::number(rawData.size()) + ".txt";
+
+    QFile file(filename);
+
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
+        return;
+
+    QTextStream out(&file);
+
+    out.setRealNumberPrecision(17);
+
+    out << "X\tY\tZ\tQ0\tQx\tQy\tQz\tError\n";
+
+    // Jede Messung = eine Zeile
+    for (const auto& measurement : rawData)
+    {
+        for (int i = 0; i < measurement.size(); i++)
+        {
+            if (i > 0)
+                out << "\t";
+
+            out << measurement[i];
+        }
+
+        out << "\n";
+    }
+
+    file.close();
+
+    // Histogramme weiterhin als PDF speichern
+    for (int i = 0; i < customPlots.size(); i++)
+    {
+        customPlots[i]->savePdf(
+            titleStrings[i] + "_" + name
+            + "-Val_" + QString::number(rawData.size()) + ".pdf"
+            );
+    }
+    qDebug() << "TXT gespeichert unter:"
+             << QFileInfo(file).absoluteFilePath();
+}
+
+
+
 void LivePlot::setConfigName(QString name)
 {
     configName=name;
@@ -133,25 +190,26 @@ void LivePlot::clearData()
 void LivePlot::on_ClearButton_clicked()
 {
     clearData();
+    rawData.clear();
 }
-void LivePlot::DataExtraction(){
-    if (configName.isEmpty())
-        configName="_noName-";
+// void LivePlot::DataExtraction(){
+//     if (configName.isEmpty())
+//         configName="_noName-";
 
-    myfile.open(plotName.toStdString()+configName.toStdString()+"-Val_"+QString::number(Values[0].size()).toStdString()+".txt");
-    myfile.clear();
-    for (auto& i:Values)
-    {
-        for (auto &j:i)
-            myfile<<j<<" ";
-        myfile<<std::endl;
-    }
-    myfile.close();
+//     myfile.open(plotName.toStdString()+configName.toStdString()+"-Val_"+QString::number(Values[0].size()).toStdString()+".txt");
+//     myfile.clear();
+//     for (auto& i:Values)
+//     {
+//         for (auto &j:i)
+//             myfile<<j<<" ";
+//         myfile<<std::endl;
+//     }
+//     myfile.close();
 
-    for (int i=0;i!=customPlots.size();i++)
-        customPlots[i]->savePdf(titleStrings[i]+"_"+configName+"-"+"Val_"+QString::number(Values[0].size())+".pdf");
+//     for (int i=0;i!=customPlots.size();i++)
+//         customPlots[i]->savePdf(titleStrings[i]+"_"+configName+"-"+"Val_"+QString::number(Values[0].size())+".pdf");
 
-}
+// }
 
 void LivePlot::on_DataButton_clicked()
 {

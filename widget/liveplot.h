@@ -5,6 +5,7 @@
 #include <QLineEdit>
 #include <qcustomplot.h>
 #include <QRandomGenerator>
+#include <QFileInfo>
 
 namespace Ui {
 class LivePlot;
@@ -20,6 +21,7 @@ public:
     ~LivePlot();
     void clearData();
     void setConfigName(QString name);
+    void addRawData(const QVector<double>& values);
 public slots:
     void on_ClearButton_clicked();
     void addPts(QVector <double> values);
@@ -29,6 +31,9 @@ public slots:
 protected:
 bool dataExtract50=true,dataExtract100=false,dataExtract200=false;
 QString plotName,configName;
+
+    QVector <QVector<double>> rawData;
+
     Ui::LivePlot *ui;
     int xCount=0,decimalPlaces;
     QVector<QVector <QVector <double>>> GaussVec;

@@ -46,19 +46,57 @@ Widget3D::Widget3D(QWidget *parent) : QWidget(parent)
     trans_point       = new Qt3DCore::QTransform();
 
     //LivePlot tracking------------------------------------------------------------------------------
-    if (false)
+    if (true)
     {
         livePlot = new LivePlot();
-        connect(this,&Widget3D::updatePlt,livePlot,&LivePlot::addPts);
+
+        connect(this, &Widget3D::updatePlt,
+                livePlot, &LivePlot::addPts);
+
+        connect(this, &Widget3D::updateRawData,
+                livePlot, &LivePlot::addRawData);
+
         livePlot->show();
+
         setDecimalPlaces(3);
 
-        livePlot2 = new LivePlot2();
-        connect(this,&Widget3D::updatePlt2,livePlot2,&LivePlot2::addPts);
-        livePlot2->show();
-        connect(livePlot,&LivePlot::sendConfigName,livePlot2,&LivePlot2::getConfigName);
-        connect(livePlot,&LivePlot::sendDataExtract50,livePlot2,&LivePlot2::getDataExtract50);
+        // Polaris-Simulation
+        QTimer *timer = new QTimer(this);
+
+        connect(timer, &QTimer::timeout, this, [this]()
+                {
+                    auto noise = []()
+                    {
+                        return (QRandomGenerator::global()->generateDouble() - 0.5) * 1;
+                    };
+
+                    double x = 100.0 + noise();
+                    double y = 200.0 + noise();
+                    double z = 300.0 + noise();
+
+                    double q0 = 1.0;
+                    double qx = noise() * 0.01;
+                    double qy = noise() * 0.01;
+                    double qz = noise() * 0.01;
+
+                    // Quaternion normieren
+                    QQuaternion q(q0, qx, qy, qz);
+                    q.normalize();
+
+                    // Alle Rohdaten speichern
+                    emit updateRawData({
+                        x, y, z,
+                        q.scalar(), q.x(), q.y(), q.z(),
+                        0.001
+                    });
+
+                    // Histogramme aktualisieren
+                    emit updatePlt({x, y, z});
+                });
+
+        timer->start(20); // Alle 20 ms eine Messung
     }
+
     //-------------------------------------------------------------------------------------------------
 
 
@@ -134,11 +172,35 @@ void Widget3D::setRefMatrix(Qt3DCore::QTransform *ref)
 }
 
 
-void Widget3D::getToolData(QVector <double> data)
+void Widget3D::getToolData(QVector<double> data)
 {
-    ToolMatrix = DataMatrix(ToolVals,data);
-    _plane->setToolMatrix(trans_polaris->matrix()*ToolMatrix);
+    if (livePlot && data.size() == 8)
+    {
+        livePlot->addRawData({
+            data[4],  // X
+            data[5],  // Y
+            data[6],  // Z
+            data[0],  // Q0
+            data[1],  // Qx
+            data[2],  // Qy
+            data[3],  // Qz
+            data[7]   // Error
+        });
 
+        // Histogramme aktualisieren
+        emit updatePlt({
+            data[4],
+            data[5],
+            data[6]
+        });
+    }
+
+    ToolMatrix = DataMatrix(ToolVals, data);
+
+    if (_plane)
+        _plane->setToolMatrix(
+            trans_polaris->matrix() * ToolMatrix
+            );
 }
 
 void Widget3D::getPolarisData(QVector <double> data)
@@ -199,7 +261,7 @@ double Widget3D::roundDecimalPlaces(double val)
 void Widget3D::setFileName(QString name)
 {
     livePlot->setConfigName(name);
-    livePlot2->setConfigName(name);
+    // livePlot2->setConfigName(name);
 }
 
 void Widget3D::setViewCenter(QVector3D point)

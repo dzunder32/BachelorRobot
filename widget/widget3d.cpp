@@ -58,43 +58,43 @@ Widget3D::Widget3D(QWidget *parent) : QWidget(parent)
 
         livePlot->show();
 
-        setDecimalPlaces(3);
+        setDecimalPlaces(4);
 
         // Polaris-Simulation
-        QTimer *timer = new QTimer(this);
+//        QTimer *timer = new QTimer(this);
 
-        connect(timer, &QTimer::timeout, this, [this]()
-                {
-                    auto noise = []()
-                    {
-                        return (QRandomGenerator::global()->generateDouble() - 0.5) * 1;
-                    };
+//        connect(timer, &QTimer::timeout, this, [this]()
+//                {
+//                    auto noise = []()
+//                    {
+//                        return (QRandomGenerator::global()->generateDouble() - 0.5) * 1;
+//                    };
 
-                    double x = 100.0 + noise();
-                    double y = 200.0 + noise();
-                    double z = 300.0 + noise();
+//                    double x = 100.0 + noise();
+//                    double y = 200.0 + noise();
+//                    double z = 300.0 + noise();
 
-                    double q0 = 1.0;
-                    double qx = noise() * 0.01;
-                    double qy = noise() * 0.01;
-                    double qz = noise() * 0.01;
+//                    double q0 = 1.0;
+//                    double qx = noise() * 0.01;
+//                    double qy = noise() * 0.01;
+//                    double qz = noise() * 0.01;
 
-                    // Quaternion normieren
-                    QQuaternion q(q0, qx, qy, qz);
-                    q.normalize();
+//                    // Quaternion normieren
+//                    QQuaternion q(q0, qx, qy, qz);
+//                    q.normalize();
 
-                    // Alle Rohdaten speichern
-                    emit updateRawData({
-                        x, y, z,
-                        q.scalar(), q.x(), q.y(), q.z(),
-                        0.001
-                    });
+//                    // Alle Rohdaten speichern
+//                    emit updateRawData({
+//                        x, y, z,
+//                        q.scalar(), q.x(), q.y(), q.z(),
+//                        0.001
+//                    });
 
-                    // Histogramme aktualisieren
-                    emit updatePlt({x, y, z});
-                });
+//                    // Histogramme aktualisieren
+//                    emit updatePlt({x, y, z});
+//                });
 
-        timer->start(20); // Alle 20 ms eine Messung
+//        timer->start(20); // Alle 20 ms eine Messung
     }
 
     //-------------------------------------------------------------------------------------------------
@@ -189,9 +189,9 @@ void Widget3D::getToolData(QVector<double> data)
 
         // Histogramme aktualisieren
         emit updatePlt({
-            data[4],
-            data[5],
-            data[6]
+            data[1],
+            data[2],
+            data[3]
         });
     }
 

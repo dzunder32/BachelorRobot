@@ -51,20 +51,25 @@ void LivePlot::DataExtraction()
         return;
 
     QTextStream out(&file);
-
-    out.setRealNumberPrecision(17);
-
-    out << "X\tY\tZ\tQ0\tQx\tQy\tQz\tError\n";
+    out.setRealNumberNotation(QTextStream::FixedNotation);
+    out.setRealNumberPrecision(decimalPlaces);
+    out << QString("%1%2%3%4%5%6%7%8\n")
+               .arg("X",14)
+               .arg("Y",14)
+               .arg("Z",14)
+               .arg("Q0",14)
+               .arg("Qx",14)
+               .arg("Qy",14)
+               .arg("Qz",14)
+               .arg("Error",14);
 
     // Jede Messung = eine Zeile
     for (const auto& measurement : rawData)
     {
         for (int i = 0; i < measurement.size(); i++)
         {
-            if (i > 0)
-                out << "\t";
-
-            out << measurement[i];
+            out << QString("%1")
+            .arg(measurement[i], 14, 'f', decimalPlaces);
         }
 
         out << "\n";

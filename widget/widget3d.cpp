@@ -61,44 +61,55 @@ Widget3D::Widget3D(QWidget *parent) : QWidget(parent)
         setDecimalPlaces(4);
 
         // Polaris-Simulation
-//        QTimer *timer = new QTimer(this);
 
-//        connect(timer, &QTimer::timeout, this, [this]()
-//                {
-//                    auto noise = []()
-//                    {
-//                        return (QRandomGenerator::global()->generateDouble() - 0.5) * 1;
-//                    };
+        QTimer *timer = new QTimer(this);
 
-//                    double x = 100.0 + noise();
-//                    double y = 200.0 + noise();
-//                    double z = 300.0 + noise();
+        connect(timer, &QTimer::timeout, this, [this]()
+                {
+                    static std::random_device rd;
+                    static std::mt19937 gen(rd());
 
-//                    double q0 = 1.0;
-//                    double qx = noise() * 0.01;
-//                    double qy = noise() * 0.01;
-//                    double qz = noise() * 0.01;
+                    // Mittelwert und Standardabweichung
+                    constexpr double muX = 100.0;
+                    constexpr double sigmaX = 0.5;
 
-//                    // Quaternion normieren
-//                    QQuaternion q(q0, qx, qy, qz);
-//                    q.normalize();
+                    constexpr double muY = 200.0;
+                    constexpr double sigmaY = 1.0;
 
-//                    // Alle Rohdaten speichern
-//                    emit updateRawData({
-//                        x, y, z,
-//                        q.scalar(), q.x(), q.y(), q.z(),
-//                        0.001
-//                    });
+                    constexpr double muZ = 300.0;
+                    constexpr double sigmaZ = 2.0;
 
-//                    // Histogramme aktualisieren
-//                    emit updatePlt({x, y, z});
-//                });
+                    std::normal_distribution<double> distX(muX, sigmaX);
+                    std::normal_distribution<double> distY(muY, sigmaY);
+                    std::normal_distribution<double> distZ(muZ, sigmaZ);
 
-//        timer->start(20); // Alle 20 ms eine Messung
-    }
+                    double x = distX(gen);
+                    double y = distY(gen);
+                    double z = distZ(gen);
 
+                    // Quaternion-Rauschen
+                    std::normal_distribution<double> quatNoise(0.0, 0.005);
+
+                    double q0 = 1.0;
+                    double qx = quatNoise(gen);
+                    double qy = quatNoise(gen);
+                    double qz = quatNoise(gen);
+
+                    QQuaternion q(q0, qx, qy, qz);
+                    q.normalize();
+
+                    emit updateRawData({
+                        x, y, z,
+                        q.scalar(), q.x(), q.y(), q.z(),
+                        0.001
+                    });
+
+                    emit updatePlt({x, y, z});
+                });
+
+        timer->start(2);
     //-------------------------------------------------------------------------------------------------
-
+    }
 
     ToolVals=QVector <QVector <double>>(meanVal,QVector <double>(7,0));
     PolarisVals=ToolVals;

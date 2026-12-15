@@ -18,6 +18,7 @@
 #include <QThread>
 #include <QTimer>
 #include <QRandomGenerator>
+#include <random>
 
 
 class Widget3D : public QWidget
